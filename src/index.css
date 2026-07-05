@@ -1,0 +1,78 @@
+@import "./styles/mirpass/index.css";
+@import "tailwindcss";
+
+@theme inline {
+  --color-page: var(--surface-page);
+  --color-card: var(--surface-card);
+  --color-hover: var(--surface-hover);
+  --color-border: var(--border-default);
+  --color-body: var(--text-body);
+  --color-muted: var(--text-muted);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-on-accent: var(--text-on-primary);
+  --color-success: var(--status-success);
+  --color-error: var(--status-error);
+  --color-warning: var(--status-warning);
+  --color-info: var(--status-info);
+  --font-mono: var(--font-mono);
+  --radius-xs: var(--radius-sm);
+}
+
+:root {
+  color-scheme: light dark;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-mono);
+  background: var(--surface-page);
+  color: var(--text-body);
+}
+
+/* App-level motion, built on the design system's signature ease.
+   The DS ships component states in interactions.css; these cover the
+   app-composed surfaces (modals, toasts, rows) it doesn't know about. */
+@keyframes mp-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes mp-pop {
+  from { opacity: 0; transform: translateY(-8px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes mp-toast-in {
+  from { opacity: 0; transform: translateX(16px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+.mp-scrim { animation: mp-fade var(--duration-base) var(--ease-out); }
+.mp-dialog { animation: mp-pop 0.25s var(--ease-out); }
+.mp-toast { animation: mp-toast-in 0.25s var(--ease-out); }
+
+.mp-row { transition: background-color var(--duration-fast) var(--ease-out); }
+.mp-row:hover { background: var(--surface-hover); }
+
+.mp-select select:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
+input[type="checkbox"] {
+  accent-color: var(--accent);
+  width: 14px;
+  height: 14px;
+}
+
+/* Keyboard focus ring — mirrors the input focus treatment so tabbing
+   through buttons, links and rows feels like part of the same system. */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+.mp-input:focus-within,
+.mp-select select:focus {
+  outline: none;
+}

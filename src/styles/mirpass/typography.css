@@ -1,0 +1,39 @@
+/* ============================================================
+   mirpass typography — one family, monospace, all weights.
+   Terminal-flavoured: tight, bold headings; secondary text muted.
+   ============================================================ */
+:root {
+  --font-mono: "JetBrains Mono", "Fira Code", "SFMono-Regular", Consolas,
+    "Liberation Mono", Menlo, monospace, "PingFang SC", "Noto Sans SC",
+    sans-serif;
+  /* Alias — the whole brand is monospace, so "sans" points to the same stack */
+  --font-sans: var(--font-mono);
+
+  /* Weights */
+  --weight-regular: 400;
+  --weight-medium:  500;
+  --weight-semibold: 600;
+  --weight-bold:    700;
+  --weight-black:   800;
+
+  /* Type scale (px) — AntD-derived: body 14, headings via level */
+  --text-xs:   12px;
+  --text-sm:   13px;
+  --text-base: 14px; /* product default body size */
+  --text-md:   16px;
+  --text-lg:   20px;  /* h3 / card titles */
+  --text-xl:   24px;  /* nav wordmark, h2 */
+  --text-2xl:  30px;
+  --text-3xl:  38px;
+
+  /* Line heights */
+  --leading-tight:  1.25;
+  --leading-normal: 1.5;
+  --leading-relaxed: 1.7;
+
+  /* Letter spacing — device codes & eyebrows are tracked out */
+  --tracking-tight:  -0.01em;
+  --tracking-normal: 0;
+  --tracking-wide:   0.08em;
+  --tracking-widest: 0.18em;
+}

@@ -1,0 +1,34 @@
+/* ============================================================
+   mirpass spacing, radius, sizing.
+   The product is sharp-cornered (2px) — terminal, not rounded.
+   ============================================================ */
+:root {
+  /* Spacing scale (4px base, AntD-aligned) */
+  --space-1:  4px;
+  --space-2:  8px;
+  --space-3:  12px;
+  --space-4:  16px;
+  --space-5:  20px;
+  --space-6:  24px;
+  --space-8:  32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  /* Radius — deliberately small. 2px is the product default. */
+  --radius-sm: 2px;
+  --radius-md: 2px;
+  --radius-lg: 4px;
+  --radius-pill: 999px;
+
+  /* Control heights (AntD sizes: small / middle / large) */
+  --control-sm: 24px;
+  --control-md: 32px;
+  --control-lg: 40px;
+
+  /* Layout */
+  --container-sm: 384px;  /* max-w-sm auth cards */
+  --container-md: 448px;  /* max-w-md */
+  --container-lg: 512px;
+  --container-xl: 896px;  /* max-w-4xl dashboard */
+}

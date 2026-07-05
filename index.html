@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Mirshare</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+    <!--
+      The mirpass auth widget is injected from src/lib/auth.tsx *after* React has
+      mounted <div id="mirpass"> in the header. Loading it here (even with defer)
+      races with React creating that container: if the widget runs first it drops
+      its UI into a floating body element instead of the header.
+    -->
+  </body>
+</html>

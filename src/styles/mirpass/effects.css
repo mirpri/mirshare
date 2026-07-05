@@ -1,0 +1,27 @@
+/* ============================================================
+   mirpass shadows, borders, motion.
+   Values lifted verbatim from the shipped mirpass SDK widget.
+   ============================================================ */
+:root {
+  /* Elevation */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
+  --shadow-md: 0 4px 6px rgba(0, 0, 0, 0.10);
+  --shadow-menu: 0 10px 25px -5px rgba(0, 0, 0, 0.10),
+                 0 8px 10px -6px rgba(0, 0, 0, 0.10);
+
+  /* Borders */
+  --border-width: 1px;
+  --border-hairline: 1px solid var(--border-default);
+
+  /* Motion — the brand's signature ease (SDK: cubic-bezier(.16,1,.3,1)) */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --duration-fast: 0.15s;
+  --duration-base: 0.2s;
+  --transition-base: all var(--duration-base) var(--ease-out);
+
+  /* Interaction states (from SDK):
+     hover  -> opacity 0.9 + lift shadow
+     active -> translateY(1px) or scale(0.98) */
+  --press-nudge: translateY(1px);
+  --press-scale: scale(0.98);
+}

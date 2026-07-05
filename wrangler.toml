@@ -1,0 +1,27 @@
+name = "mirshare"
+compatibility_date = "2024-12-01"
+pages_build_output_dir = "./dist"
+
+# --- Bindings ---
+
+[[d1_databases]]
+binding = "DB"
+database_name = "mirshare-db"
+# Run `npx wrangler d1 create mirshare-db` and paste the id below.
+database_id = "06baff0c-13fb-4502-a6c0-2a7b253e6e3b"
+
+[[r2_buckets]]
+binding = "BUCKET"
+bucket_name = "mirshare-files"
+
+# --- Configuration (safe to expose; not secrets) ---
+[vars]
+# mirpass application id used to validate that a token was issued for THIS app.
+MIRPASS_APP_ID = "TFIEn4_saAYbzsYg0mncD"
+# mirpass API base used for server-side token verification.
+MIRPASS_API_URL = "https://api.pass.mirpri.com"
+# Default per-user storage quota in bytes for newly seen users (100 MB).
+DEFAULT_STORAGE_LIMIT = "104857600"
+# Max size of a single uploaded file in bytes. "0" = unlimited (still bounded
+# by the Cloudflare request-body limit: 100 MB on the free plan).
+MAX_FILE_SIZE = "0"

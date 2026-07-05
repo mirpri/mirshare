@@ -1,0 +1,10 @@
+/* mirpass design system — global entry point.
+   Ported from the claude.ai/design "mirpass Design System" project so
+   mirshare (auth'd via the mirpass widget) shares its visual language.
+   Import order: fonts, then tokens. */
+@import "./fonts.css";
+@import "./colors.css";
+@import "./typography.css";
+@import "./spacing.css";
+@import "./effects.css";
+@import "./interactions.css";

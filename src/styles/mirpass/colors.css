@@ -1,0 +1,101 @@
+/* ============================================================
+   mirpass color system — TokyoNight ("Day" light / "Night" dark)
+   Base ramps + semantic aliases. Light is the default; the
+   [data-theme="dark"] scope (and prefers-color-scheme) flips semantics.
+   ============================================================ */
+:root {
+  /* --- Primary ramp (brand blue, from tailwind config) --- */
+  --primary-100: #e6f4fb;
+  --primary-300: #85ccf2;
+  --primary-500: #3aaeed;
+  --primary-700: #235a8a;
+  --primary-900: #0b2330;
+  /* The exact primary the product ships (AntD colorPrimary + SDK) */
+  --primary: #3097d2;
+
+  /* --- TokyoNight accent hues (shared across themes) --- */
+  --tokyo-cyan:   #7dcfff;
+  --tokyo-blue:   #7aa2f7;
+  --tokyo-purple: #bb9af7;
+  --tokyo-green:  #9ece6a;
+  --tokyo-red:    #f7768e;
+  --tokyo-yellow: #e0af68;
+  --tokyo-orange: #ff9e64;
+
+  /* --- Light ("Day") surface + ink --- */
+  --day-bg:        #e9edf9; /* page background */
+  --day-surface:   #f7f8ff; /* card / container */
+  --day-ink:       #3760bf; /* body text */
+  --day-border:    #a8b5d5;
+  --day-hover:     #e0e6f5; /* subtle hover fill */
+
+  /* --- Dark ("Night") surface + ink --- */
+  --night-bg:      #1a1b26;
+  --night-surface: #24283b;
+  --night-ink:     #c0caf5;
+  --night-border:  #414868;
+  --night-border-strong: #565f89;
+  --night-hover:   #1f2335;
+
+  /* ============ Semantic aliases (light default) ============ */
+  --surface-page:    var(--day-bg);
+  --surface-card:    var(--day-surface);
+  --surface-hover:   var(--day-hover);
+  --border-default:  var(--day-border);
+  --text-body:       var(--day-ink);
+  --text-muted:      #6b7bb5;
+  --text-on-primary: #ffffff;
+
+  --accent:          var(--primary);
+  --accent-soft:     rgba(48, 151, 210, 0.10); /* tinted fill behind panels */
+
+  --status-success:  var(--tokyo-green);
+  --status-error:    var(--tokyo-red);
+  --status-warning:  var(--tokyo-yellow);
+  --status-info:     var(--tokyo-cyan);
+}
+
+/* Dark scope — explicit opt-in */
+[data-theme="dark"] {
+  --surface-page:    var(--night-bg);
+  --surface-card:    var(--night-surface);
+  --surface-hover:   var(--night-hover);
+  --border-default:  var(--night-border);
+  --text-body:       var(--night-ink);
+  --text-muted:      #7982a9;
+  --text-on-primary: #1a1b26;
+
+  --accent:          var(--tokyo-cyan);
+  --accent-soft:     rgba(192, 202, 245, 0.10);
+}
+
+/* Explicit force-light — lets a consumer opt out of OS dark. Mirrors the
+   :root defaults so `[data-theme="light"]` always wins. */
+[data-theme="light"] {
+  --surface-page:    var(--day-bg);
+  --surface-card:    var(--day-surface);
+  --surface-hover:   var(--day-hover);
+  --border-default:  var(--day-border);
+  --text-body:       var(--day-ink);
+  --text-muted:      #6b7bb5;
+  --text-on-primary: #ffffff;
+  --accent:          var(--primary);
+  --accent-soft:     rgba(48, 151, 210, 0.10);
+}
+
+/* Follow the OS when no explicit theme is set (matches the product).
+   Plain :root so the aliases register as design-system tokens; the
+   [data-theme="light"] block above overrides this when forced. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --surface-page:    var(--night-bg);
+    --surface-card:    var(--night-surface);
+    --surface-hover:   var(--night-hover);
+    --border-default:  var(--night-border);
+    --text-body:       var(--night-ink);
+    --text-muted:      #7982a9;
+    --text-on-primary: #1a1b26;
+    --accent:          var(--tokyo-cyan);
+    --accent-soft:     rgba(192, 202, 245, 0.10);
+  }
+}

@@ -1,0 +1,47 @@
+/* ============================================================
+   mirpass component interaction states.
+   Shipped with the system so hover/press/focus behave identically
+   everywhere the primitives are used. Keyed to mp-* class names.
+   ============================================================ */
+
+/* ---- Button ---- */
+.mp-btn:not(:disabled):hover { opacity: 0.9; }
+.mp-btn--default:not(:disabled):hover,
+.mp-btn--dashed:not(:disabled):hover,
+.mp-btn--text:not(:disabled):hover {
+  opacity: 1;
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--surface-hover);
+}
+.mp-btn--text:not(:disabled):hover { background: var(--surface-hover); border-color: transparent; }
+.mp-btn--link:not(:disabled):hover { opacity: 0.75; }
+.mp-btn--primary:not(:disabled):hover { box-shadow: var(--shadow-md); }
+.mp-btn:not(:disabled):active { transform: translateY(1px); }
+
+.mp-btn__spin {
+  width: 14px; height: 14px;
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: mp-spin 0.7s linear infinite;
+  opacity: 0.9;
+}
+@keyframes mp-spin { to { transform: rotate(360deg); } }
+
+/* ---- IconButton ---- */
+.mp-iconbtn:not(:disabled):hover { background: var(--surface-hover); color: var(--accent); }
+.mp-iconbtn:not(:disabled):active { transform: scale(0.94); }
+
+/* ---- Input ---- */
+.mp-input:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+.mp-input input::placeholder { color: var(--text-muted); opacity: 0.7; }
+
+/* ---- Card (interactive) ---- */
+.mp-card--hover:hover { box-shadow: var(--shadow-md); border-color: var(--border-default); }
+
+/* ---- Menu item / list row ---- */
+.mp-row:hover { background: var(--surface-hover); }
