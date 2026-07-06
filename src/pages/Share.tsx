@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
-import { Copy, FileQuestion, Heart, Link2, User } from "lucide-react";
+import { ArrowUpRight, Check, Copy, FileQuestion, Heart, Link2, User } from "lucide-react";
 import { api, type DownloadProgress } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { formatBytes, formatDate } from "../lib/format";
@@ -11,7 +11,7 @@ import type { FileMeta, PublicUserInfo } from "../../shared/types";
 
 export default function Share() {
   const { id } = useParams<{ id: string }>();
-  const { token, login } = useAuth();
+  const { token, user, login } = useAuth();
   const [file, setFile] = useState<FileMeta | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -67,10 +67,15 @@ export default function Share() {
   }
 
   function copyDirectLink() {
-    if (!file) return;
-    navigator.clipboard.writeText(`${window.location.origin}/d/${file.id}`);
+    if (!file || !file.direct_alias) return;
+    navigator.clipboard.writeText(`${window.location.origin}/d/${file.direct_alias}`);
     setCopiedDirect(true);
     setTimeout(() => setCopiedDirect(false), 1500);
+  }
+
+  function openDirectLink() {
+    if (!file || !file.direct_alias) return;
+    window.open(`${window.location.origin}/d/${file.direct_alias}`, "_blank");
   }
 
   if (error)
@@ -90,9 +95,9 @@ export default function Share() {
     return (
       <div className="mx-auto max-w-lg">
         <Card className="space-y-4">
-          <div className="h-6 w-2/3 animate-pulse rounded-xs bg-hover" />
-          <div className="h-4 w-1/3 animate-pulse rounded-xs bg-hover" />
-          <div className="h-10 w-full animate-pulse rounded-xs bg-hover" />
+          <div className="h-6 w-2/3 animate-pulse rounded-xs bg-hover my-2" />
+          <div className="h-4 w-1/3 animate-pulse rounded-xs bg-hover my-2" />
+          <div className="h-10 w-full animate-pulse rounded-xs bg-hover my-2" />
         </Card>
       </div>
     );
@@ -146,7 +151,11 @@ export default function Share() {
           ) : (
             <div>
               <Button variant="primary" block onClick={download} disabled={downloading}>
-                {downloading ? "Downloading…" : "Download"}
+                {downloading
+                  ? "Downloading…"
+                  : file.track_downloads && user
+                    ? `Download as ${user.username}`
+                    : "Download"}
               </Button>
               {downloading && dlProgress && dlProgress.total > 0 && (
                 <div className="mt-3">
@@ -171,7 +180,7 @@ export default function Share() {
           )}
         </div>
 
-        {file.direct_link && (
+        {file.direct_link && file.direct_alias && token && (
           <div className="mt-4 rounded-xs border border-accent bg-accent/5 p-4">
             <div className="flex items-center gap-2">
               <Link2 size={16} className="text-accent" />
@@ -179,13 +188,12 @@ export default function Share() {
                 Direct download link
               </p>
             </div>
-            <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
-              <code className="min-w-0 flex-1 truncate rounded-xs border border-border bg-card px-3 py-2 text-xs font-mono text-body">
-                {`${window.location.origin}/d/${file.id}`}
+            <div className="mt-3 flex flex-col gap-1 sm:flex-row sm:items-center">
+              <code className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap rounded-xs border border-border bg-card px-3 py-2 text-xs font-mono text-body">
+                {`${window.location.origin}/d/${file.direct_alias}`}
               </code>
-              <Button size="sm" onClick={copyDirectLink} icon={<Copy size={14} />}>
-                {copiedDirect ? "Copied!" : "Copy"}
-              </Button>
+              <Button onClick={copyDirectLink} icon={!copiedDirect ? <Copy size={14} />:<Check size={14} />} />
+              <Button onClick={openDirectLink} icon={<ArrowUpRight size={14} />} />
             </div>
           </div>
         )}

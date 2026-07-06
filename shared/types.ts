@@ -20,7 +20,13 @@ export interface FileMeta {
   size: number;
   access: FileAccess;
   track_downloads: boolean;
+  // Whether a direct-download link is enabled. Only reported truthfully to
+  // logged-in viewers; always false for anonymous viewers so the link's
+  // existence stays hidden from them.
   direct_link: boolean;
+  // The secret /d/<alias> slug. Only present for logged-in viewers; null when
+  // disabled or when the viewer isn't allowed to see it.
+  direct_alias: string | null;
   views: number;
   downloads: number;
   likes: number;

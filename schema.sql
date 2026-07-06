@@ -24,14 +24,20 @@ CREATE TABLE IF NOT EXISTS files (
   access         TEXT NOT NULL DEFAULT 'everyone',
   -- Whether to record the identity of each downloader (owner-visible).
   track_downloads INTEGER NOT NULL DEFAULT 0,
-  -- Whether to allow unauthenticated direct downloads (pro-only feature).
-  direct_link    INTEGER NOT NULL DEFAULT 0,
+  -- Secret slug for unauthenticated direct downloads via /d/<alias> (pro-only).
+  -- NULL means no direct link. Kept separate from `id` so the direct URL is an
+  -- unguessable capability, not derivable from the public /f/<id> share link.
+  direct_alias   TEXT UNIQUE,
   views          INTEGER NOT NULL DEFAULT 0,
   downloads      INTEGER NOT NULL DEFAULT 0,
   created_at     INTEGER NOT NULL,
   updated_at     INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_files_owner ON files(owner);
+-- Lookups when serving /d/<alias>. UNIQUE above already indexes it, but keep
+-- this explicit for clarity; IF NOT EXISTS makes it a no-op alongside the
+-- implicit unique index.
+CREATE INDEX IF NOT EXISTS idx_files_direct_alias ON files(direct_alias);
 
 -- One row per (file, user) like. Only logged-in users can like.
 CREATE TABLE IF NOT EXISTS likes (

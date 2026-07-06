@@ -13,6 +13,11 @@ export interface DownloadProgress {
   speed: number; // bytes per second
 }
 
+// The mirpass auth server. Public endpoints (e.g. /user/info) are called
+// straight from the browser, mirroring the widget's own cross-origin calls.
+const MIRPASS_API_URL =
+  import.meta.env.VITE_MIRPASS_API_URL || "https://api.pass.mirpri.com";
+
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const token = readToken();
   const headers = new Headers(init.headers);
@@ -141,8 +146,29 @@ export const api = {
   downloaders: (id: string) =>
     request<DownloaderRecord[]>(`/api/files/${id}/downloaders`),
 
-  publicUser: (username: string) =>
-    request<PublicUserInfo>(`/api/users/${encodeURIComponent(username)}/public`),
+  // Public display info (nickname/avatar), fetched directly from mirpass.
+  // No auth: it's public and cross-origin, like the widget's /userinfo call.
+  publicUser: async (username: string): Promise<PublicUserInfo> => {
+    const res = await fetch(
+      `${MIRPASS_API_URL}/user/info?username=${encodeURIComponent(username)}`
+    );
+    if (!res.ok) throw new Error(`Request failed (${res.status})`);
+    // mirpass wraps success payloads as { message, data } and returns the
+    // avatar as camelCase `avatarUrl`; tolerate a flat body / snake_case too.
+    type RawUser = {
+      username?: string;
+      nickname?: string | null;
+      avatarUrl?: string | null;
+      avatar_url?: string | null;
+    };
+    const body = (await res.json()) as { data?: RawUser } | RawUser;
+    const data = ("data" in body && body.data ? body.data : body) as RawUser;
+    return {
+      username: data.username ?? username,
+      nickname: data.nickname ?? null,
+      avatar_url: data.avatarUrl ?? data.avatar_url ?? null,
+    };
+  },
 
   downloadFile: async (
     id: string,

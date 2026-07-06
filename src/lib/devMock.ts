@@ -7,7 +7,6 @@ import type {
   AdminUserRow,
   DownloaderRecord,
   FileMeta,
-  PublicUserInfo,
   UserProfile,
 } from "../../shared/types";
 
@@ -35,6 +34,7 @@ let mockFiles: FileMeta[] = [
     access: "everyone",
     track_downloads: true,
     direct_link: false,
+    direct_alias: null,
     views: 12,
     downloads: 4,
     likes: 2,
@@ -52,6 +52,7 @@ let mockFiles: FileMeta[] = [
     access: "logged_in",
     track_downloads: false,
     direct_link: true,
+    direct_alias: "a1b2c3d4",
     views: 3,
     downloads: 1,
     likes: 1,
@@ -67,9 +68,17 @@ const mockDownloaders: DownloaderRecord[] = [
   { username: null, downloaded_at: now - 3_600_000 },
 ];
 
-const mockPublicUsers: Record<string, PublicUserInfo> = {
-  dev: { username: "dev", nickname: "Dev User", avatar_url: null },
-  alice: { username: "alice", nickname: "Alice", avatar_url: null },
+// Shaped like the real mirpass /user/info payload (camelCase avatarUrl).
+const mockPublicUsers: Record<
+  string,
+  { username: string; nickname: string | null; avatarUrl: string | null }
+> = {
+  dev: {
+    username: "dev",
+    nickname: "Dev User",
+    avatarUrl: "https://api.pass.mirpri.com/blob/fdCPJFjC4hlBS-YHwlLQz",
+  },
+  alice: { username: "alice", nickname: "Alice", avatarUrl: null },
 };
 
 const mockAdminRows: AdminUserRow[] = [
@@ -115,10 +124,14 @@ export function installDevMock() {
 
     if (path === "/api/me") return json(mockUser);
 
-    const publicUserMatch = path.match(/^\/api\/users\/([^/?]+)\/public/);
-    if (publicUserMatch && method === "GET") {
-      const info = mockPublicUsers[publicUserMatch[1]];
-      return info ? json(info) : json({ error: "Not found" }, 404);
+    // Public user info is fetched directly from mirpass (absolute URL), so
+    // match on the full url rather than the origin-stripped path.
+    if (url.includes("/user/info") && method === "GET") {
+      const uname = new URL(url).searchParams.get("username") ?? "";
+      const info = mockPublicUsers[uname];
+      return info
+        ? json({ message: "User info retrieved successfully", data: info })
+        : json({ error: "User not found" }, 404);
     }
 
     if (path === "/api/files" && method === "GET") return json(mockFiles);
@@ -141,7 +154,11 @@ export function installDevMock() {
         if (params.has("filename")) file.filename = params.get("filename")!;
         if (params.has("access")) file.access = params.get("access") as FileMeta["access"];
         if (params.has("track")) file.track_downloads = params.get("track") === "1";
-        if (params.has("direct_link")) file.direct_link = params.get("direct_link") === "1";
+        if (params.has("direct_link")) {
+          const on = params.get("direct_link") === "1";
+          file.direct_link = on;
+          file.direct_alias = on ? "mockalias" : null;
+        }
         file.updated_at = Date.now();
         return json(file);
       }
