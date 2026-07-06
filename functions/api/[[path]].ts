@@ -6,6 +6,7 @@ import type {
   DownloaderRecord,
   FileAccess,
   FileMeta,
+  PublicUserInfo,
   UserProfile,
 } from "../../shared/types";
 
@@ -270,6 +271,36 @@ app.get("/me", requireAuth, async (c) => {
     storage_used: await storageUsed(c.env, user.username),
   };
   return c.json(profile);
+});
+
+// Public display info (nickname/avatar) for an arbitrary username, e.g. to
+// show a hover card over a file's owner. Proxies the mirpass service so the
+// API URL stays server-side; no auth required since it's public info.
+app.get("/users/:username/public", async (c) => {
+  const username = c.req.param("username")!;
+  if (!c.env.MIRPASS_API_URL) {
+    return c.json({ error: "Server missing MIRPASS_API_URL" }, 500);
+  }
+
+  let res: Response;
+  try {
+    res = await fetch(
+      `${c.env.MIRPASS_API_URL}/user/info?username=${encodeURIComponent(username)}`
+    );
+  } catch {
+    return c.json({ error: "Auth server unreachable" }, 502);
+  }
+  if (res.status === 404) return c.json({ error: "Not found" }, 404);
+  if (!res.ok) return c.json({ error: "Auth server error" }, 502);
+
+  const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+  const data = (body.data ?? body) as Record<string, unknown>;
+  const info: PublicUserInfo = {
+    username: (data.username as string) ?? username,
+    nickname: (data.nickname as string | null) ?? null,
+    avatar_url: (data.avatar_url as string | null) ?? null,
+  };
+  return c.json(info);
 });
 
 // ------------------------------------------------------------------
@@ -603,6 +634,35 @@ app.get("/admin/users", requireAuth, requireAdmin, async (c) => {
   return c.json(rows);
 });
 
+// Full file listing across all users (admin file management).
+app.get("/admin/files", requireAuth, requireAdmin, async (c) => {
+  const user = c.get("user")!;
+  const { results } = await c.env.DB.prepare(
+    "SELECT * FROM files ORDER BY created_at DESC"
+  ).all<FileRow>();
+  const metas = await Promise.all(
+    (results ?? []).map((r) => toFileMeta(c.env, r, user))
+  );
+  return c.json(metas);
+});
+
+// Delete any file, regardless of owner.
+app.delete("/admin/files/:id", requireAuth, requireAdmin, async (c) => {
+  const id = c.req.param("id")!;
+  const row = await c.env.DB.prepare("SELECT id FROM files WHERE id = ?")
+    .bind(id)
+    .first<{ id: string }>();
+  if (!row) return c.json({ error: "Not found" }, 404);
+
+  await c.env.BUCKET.delete(id);
+  await c.env.DB.batch([
+    c.env.DB.prepare("DELETE FROM download_logs WHERE file_id = ?").bind(id),
+    c.env.DB.prepare("DELETE FROM likes WHERE file_id = ?").bind(id),
+    c.env.DB.prepare("DELETE FROM files WHERE id = ?").bind(id),
+  ]);
+  return c.json({ ok: true });
+});
+
 app.patch("/admin/users/:username", requireAuth, requireAdmin, async (c) => {
   const target = c.req.param("username")!;
   const body = (await c.req.json().catch(() => ({}))) as {
@@ -641,6 +701,51 @@ app.patch("/admin/users/:username", requireAuth, requireAdmin, async (c) => {
   )
     .bind(...binds)
     .run();
+  return c.json({ ok: true });
+});
+
+// Delete a user and cascade-remove everything tied to them: their files (and
+// each file's R2 object, likes, download logs), plus their likes/download
+// records left on other users' files.
+app.delete("/admin/users/:username", requireAuth, requireAdmin, async (c) => {
+  const admin = c.get("user")!;
+  const target = c.req.param("username")!;
+  if (target === admin.username) {
+    return c.json({ error: "You cannot delete your own account" }, 400);
+  }
+
+  const exists = await c.env.DB.prepare(
+    "SELECT 1 FROM users WHERE username = ?"
+  )
+    .bind(target)
+    .first();
+  if (!exists) return c.json({ error: "Not found" }, 404);
+
+  const { results: ownedFiles } = await c.env.DB.prepare(
+    "SELECT id FROM files WHERE owner = ?"
+  )
+    .bind(target)
+    .all<{ id: string }>();
+
+  await Promise.all(
+    (ownedFiles ?? []).map((f) => c.env.BUCKET.delete(f.id))
+  );
+
+  await c.env.DB.batch([
+    c.env.DB.prepare(
+      "DELETE FROM download_logs WHERE file_id IN (SELECT id FROM files WHERE owner = ?)"
+    ).bind(target),
+    c.env.DB.prepare(
+      "DELETE FROM likes WHERE file_id IN (SELECT id FROM files WHERE owner = ?)"
+    ).bind(target),
+    c.env.DB.prepare("DELETE FROM likes WHERE username = ?").bind(target),
+    c.env.DB.prepare("DELETE FROM download_logs WHERE username = ?").bind(
+      target
+    ),
+    c.env.DB.prepare("DELETE FROM files WHERE owner = ?").bind(target),
+    c.env.DB.prepare("DELETE FROM users WHERE username = ?").bind(target),
+  ]);
+
   return c.json({ ok: true });
 });
 

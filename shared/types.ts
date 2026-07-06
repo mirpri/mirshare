@@ -32,6 +32,12 @@ export interface FileMeta {
   is_owner?: boolean;
 }
 
+export interface PublicUserInfo {
+  username: string;
+  nickname: string | null;
+  avatar_url: string | null;
+}
+
 export interface DownloaderRecord {
   username: string | null;
   downloaded_at: number;

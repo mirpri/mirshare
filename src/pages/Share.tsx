@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
-import { Copy, FileQuestion, Heart, Link2 } from "lucide-react";
+import { Copy, FileQuestion, Heart, Link2, User } from "lucide-react";
 import { api, type DownloadProgress } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { formatBytes, formatDate } from "../lib/format";
 import { fileIcon } from "../lib/fileIcon";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
-import type { FileMeta } from "../../shared/types";
+import type { FileMeta, PublicUserInfo } from "../../shared/types";
 
 export default function Share() {
   const { id } = useParams<{ id: string }>();
@@ -29,6 +29,14 @@ export default function Share() {
       .then(setFile)
       .catch((e) => setError(e.message));
   }, [id, token]);
+
+  useEffect(() => {
+    if (!file) return;
+    document.title = `${file.filename} · Mirshare`;
+    return () => {
+      document.title = "Mirshare";
+    };
+  }, [file]);
 
   async function like() {
     if (!id || !file) return;
@@ -95,15 +103,16 @@ export default function Share() {
   return (
     <div className="mx-auto max-w-lg">
       <Card>
-        <div className="flex items-start justify-between gap-4">
-          <div className="flex min-w-0 items-start gap-2">
-            <Icon size={20} className="mt-0.5 shrink-0 text-muted" />
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+          <div className="flex min-w-0 items-center gap-4">
+            <Icon size={32} className="mt-0.5 shrink-0 text-muted" />
             <div className="min-w-0">
               <h1 className="truncate text-xl font-semibold" title={file.filename}>
                 {file.filename}
               </h1>
               <p className="mt-1 text-sm text-muted">
-                {formatBytes(file.size)} · shared by {file.owner}
+                {formatBytes(file.size)} · shared by{" "}
+                <OwnerInfo username={file.owner} />
               </p>
             </div>
           </div>
@@ -119,7 +128,7 @@ export default function Share() {
           </Button>
         </div>
 
-        <dl className="mt-6 grid grid-cols-2 gap-4 text-sm">
+        <dl className="mt-6 grid grid-cols-2 gap-3 text-sm sm:gap-4">
           <Stat label="Views" value={file.views} />
           <Stat label="Downloads" value={file.downloads} />
           <Stat label="Created" value={formatDate(file.created_at)} />
@@ -170,11 +179,8 @@ export default function Share() {
                 Direct download link
               </p>
             </div>
-            <p className="mt-1 text-xs text-muted">
-              Share this link with anyone — no login required to download
-            </p>
-            <div className="mt-3 flex items-center gap-2">
-              <code className="flex-1 truncate rounded-xs border border-border bg-card px-3 py-2 text-xs font-mono text-body">
+            <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
+              <code className="min-w-0 flex-1 truncate rounded-xs border border-border bg-card px-3 py-2 text-xs font-mono text-body">
                 {`${window.location.origin}/d/${file.id}`}
               </code>
               <Button size="sm" onClick={copyDirectLink} icon={<Copy size={14} />}>
@@ -194,5 +200,42 @@ function Stat({ label, value }: { label: string; value: string | number }) {
       <dt className="text-xs tracking-wide text-muted uppercase">{label}</dt>
       <dd className="font-medium">{value}</dd>
     </div>
+  );
+}
+
+function OwnerInfo({ username }: { username: string }) {
+  const [info, setInfo] = useState<PublicUserInfo | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .publicUser(username)
+      .then((r) => {
+        if (!cancelled) setInfo(r);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [username]);
+
+  return (
+    <span className="inline-flex items-center gap-1 align-middle whitespace-nowrap leading-none">
+      {info?.avatar_url ? (
+        <img
+          src={info.avatar_url}
+          alt=""
+          className="h-4 w-4 shrink-0 rounded-full object-cover"
+        />
+      ) : (
+        <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-hover text-muted">
+          <User size={10} />
+        </span>
+      )}
+      <span>
+        {info?.nickname ? `${info.nickname} ` : ""}
+        <span>@{username}</span>
+      </span>
+    </span>
   );
 }

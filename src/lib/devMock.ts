@@ -7,6 +7,7 @@ import type {
   AdminUserRow,
   DownloaderRecord,
   FileMeta,
+  PublicUserInfo,
   UserProfile,
 } from "../../shared/types";
 
@@ -66,6 +67,11 @@ const mockDownloaders: DownloaderRecord[] = [
   { username: null, downloaded_at: now - 3_600_000 },
 ];
 
+const mockPublicUsers: Record<string, PublicUserInfo> = {
+  dev: { username: "dev", nickname: "Dev User", avatar_url: null },
+  alice: { username: "alice", nickname: "Alice", avatar_url: null },
+};
+
 const mockAdminRows: AdminUserRow[] = [
   {
     username: "dev",
@@ -109,6 +115,12 @@ export function installDevMock() {
 
     if (path === "/api/me") return json(mockUser);
 
+    const publicUserMatch = path.match(/^\/api\/users\/([^/?]+)\/public/);
+    if (publicUserMatch && method === "GET") {
+      const info = mockPublicUsers[publicUserMatch[1]];
+      return info ? json(info) : json({ error: "Not found" }, 404);
+    }
+
     if (path === "/api/files" && method === "GET") return json(mockFiles);
 
     const fileMatch = path.match(/^\/api\/files\/([^/?]+)/);
@@ -141,10 +153,27 @@ export function installDevMock() {
 
     if (path === "/api/admin/users" && method === "GET") return json(mockAdminRows);
 
-    const adminMatch = path.match(/^\/api\/admin\/users\/([^/?]+)/);
-    if (adminMatch && method === "PATCH") {
-      const row = mockAdminRows.find((r) => r.username === adminMatch[1]);
+    const adminUserMatch = path.match(/^\/api\/admin\/users\/([^/?]+)/);
+    if (adminUserMatch && method === "PATCH") {
+      const row = mockAdminRows.find((r) => r.username === adminUserMatch[1]);
       if (row) Object.assign(row, JSON.parse((init?.body as string) ?? "{}"));
+      return json({ ok: true });
+    }
+    if (adminUserMatch && method === "DELETE") {
+      const target = adminUserMatch[1];
+      const idx = mockAdminRows.findIndex((r) => r.username === target);
+      if (idx === -1) return json({ error: "Not found" }, 404);
+      mockAdminRows.splice(idx, 1);
+      mockFiles = mockFiles.filter((f) => f.owner !== target);
+      return json({ ok: true });
+    }
+
+    if (path === "/api/admin/files" && method === "GET") return json(mockFiles);
+
+    const adminFileMatch = path.match(/^\/api\/admin\/files\/([^/?]+)/);
+    if (adminFileMatch && method === "DELETE") {
+      const id = adminFileMatch[1];
+      mockFiles = mockFiles.filter((f) => f.id !== id);
       return json({ ok: true });
     }
 

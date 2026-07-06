@@ -4,6 +4,7 @@ import type {
   DownloaderRecord,
   FileAccess,
   FileMeta,
+  PublicUserInfo,
 } from "../../shared/types";
 
 export interface DownloadProgress {
@@ -140,6 +141,9 @@ export const api = {
   downloaders: (id: string) =>
     request<DownloaderRecord[]>(`/api/files/${id}/downloaders`),
 
+  publicUser: (username: string) =>
+    request<PublicUserInfo>(`/api/users/${encodeURIComponent(username)}/public`),
+
   downloadFile: async (
     id: string,
     filename: string,
@@ -210,4 +214,12 @@ export const api = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(patch),
     }),
+  adminDeleteUser: (username: string) =>
+    request<{ ok: true }>(`/api/admin/users/${username}`, {
+      method: "DELETE",
+    }),
+
+  adminFiles: () => request<FileMeta[]>("/api/admin/files"),
+  adminDeleteFile: (id: string) =>
+    request<{ ok: true }>(`/api/admin/files/${id}`, { method: "DELETE" }),
 };

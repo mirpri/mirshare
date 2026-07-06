@@ -7,6 +7,7 @@ import {
   Copy,
   Download,
   Eye,
+  FileEdit,
   Heart,
   Pencil,
   RefreshCw,
@@ -35,12 +36,7 @@ import type {
 } from "../../shared/types";
 
 type SortKey =
-  | "filename"
-  | "size"
-  | "updated_at"
-  | "views"
-  | "downloads"
-  | "likes";
+  "filename" | "size" | "updated_at" | "views" | "downloads" | "likes";
 type SortDir = "asc" | "desc";
 
 export default function Manage() {
@@ -283,7 +279,7 @@ export default function Manage() {
                               {f.filename}
                             </a>
                             {f.access === "logged_in" && (
-                                <UserCheck size={15} />
+                              <UserCheck size={13} />
                             )}
                           </div>
                         </td>
@@ -291,7 +287,17 @@ export default function Manage() {
                           {formatBytes(f.size)}
                         </td>
                         <td className="px-4 py-2.5 whitespace-nowrap text-muted">
-                          {formatDate(f.updated_at)}
+                          <div className="flex items-center gap-1">
+                            {formatDate(f.updated_at)}
+                            {f.created_at != f.updated_at && (
+                              <span
+                                title={`Created ${formatDate(f.created_at)}`}
+                                className=""
+                              >
+                                <FileEdit size={13} />
+                              </span>
+                            )}
+                          </div>
                         </td>
                         <td
                           className="px-4 py-2.5 whitespace-nowrap text-muted"
