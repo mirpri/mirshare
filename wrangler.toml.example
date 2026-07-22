@@ -25,7 +25,6 @@ DEFAULT_STORAGE_LIMIT = "104857600"
 # Max size of a single uploaded file in bytes. "0" = unlimited (still bounded
 # by the Cloudflare request-body limit: 100 MB on the free plan).
 MAX_FILE_SIZE = "0"
-# Origin isolation for /d/<alias>: set to a second custom domain bound to THIS
-# Pages project once you've added it (Pages dashboard -> Custom domains). See
-# wrangler.toml for details.
-# DIRECT_DOMAIN = "dl.example.com"
+
+# /d/<alias> direct downloads are served by the separate worker-direct/
+# Worker on its own domain — see worker-direct/wrangler.toml.example.

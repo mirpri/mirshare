@@ -1,0 +1,23 @@
+name = "mirshare-direct"
+main = "src/index.ts"
+compatibility_date = "2024-12-01"
+
+# Same D1 database and R2 bucket as the main mirshare Pages project (see
+# ../wrangler.toml) — this Worker only ever reads files + increments
+# download counters, never writes new ones.
+
+[[d1_databases]]
+binding = "DB"
+database_name = "mirshare-db"
+database_id = "xxxxx"
+
+[[r2_buckets]]
+binding = "BUCKET"
+bucket_name = "mirshare-files"
+
+# Bind your direct-download domain to THIS Worker (not the Pages project) —
+# either via the dashboard (Workers & Pages -> mirshare-direct -> Settings ->
+# Domains & Routes -> Add Custom Domain), or by uncommenting this instead:
+# [[routes]]
+# pattern = "dl.example.com"
+# custom_domain = true

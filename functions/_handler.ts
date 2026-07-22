@@ -10,22 +10,16 @@ import type {
   LikerRecord,
   UserProfile,
 } from "../shared/types";
+import { utcDay, withCharset } from "../shared/direct";
 
 // --- Environment bindings (see wrangler.toml) ---
-interface Env {
+export interface Env {
   DB: D1Database;
   BUCKET: R2Bucket;
   MIRPASS_APP_ID: string;
   MIRPASS_API_URL: string;
   DEFAULT_STORAGE_LIMIT: string;
   MAX_FILE_SIZE: string;
-  // Hostname that /d/<alias> is isolated to (e.g. "dl.mirpri.com"), bound as a
-  // second custom domain on this same Pages project. Uploaded HTML/JS served
-  // there can't reach the main app's origin — and therefore can't read the
-  // mirpass token out of its localStorage — the way it could if direct links
-  // stayed same-origin with the rest of the app. Leave unset to disable the
-  // gate (e.g. local dev, or before the second domain is configured).
-  DIRECT_DOMAIN?: string;
 }
 
 // The authenticated user attached to the request context.
@@ -66,11 +60,6 @@ app.get("/health", (c) =>
 
 const now = () => Date.now();
 
-// 'YYYY-MM-DD' in UTC — the bucket key for the daily download chart.
-function utcDay(ts = Date.now()): string {
-  return new Date(ts).toISOString().slice(0, 10);
-}
-
 async function bumpDailyDownload(env: Env, fileId: string): Promise<void> {
   await env.DB.prepare(
     `INSERT INTO download_daily (file_id, day, count) VALUES (?, ?, 1)
@@ -87,23 +76,6 @@ function genId(len = 12): string {
   let out = "";
   for (const b of bytes) out += alphabet[b % alphabet.length];
   return out;
-}
-
-// Uploaded files are always stored/read as UTF-8 text. Browsers set e.g. just
-// "text/html" (no charset) on upload, and without a charset in the response
-// header they fall back to guessing the encoding — garbling non-ASCII (e.g.
-// Chinese) content that lacks its own <meta charset> tag. Force charset=utf-8
-// on text-ish types so served files always render correctly.
-function withCharset(contentType: string): string {
-  if (/charset=/i.test(contentType)) return contentType;
-  const base = contentType.split(";")[0]!.trim().toLowerCase();
-  const isText =
-    base.startsWith("text/") ||
-    base === "application/json" ||
-    base === "application/javascript" ||
-    base === "application/xml" ||
-    base === "image/svg+xml";
-  return isText ? `${contentType}; charset=utf-8` : contentType;
 }
 
 function bearer(c: { req: { header: (n: string) => string | undefined } }) {
@@ -847,76 +819,10 @@ app.delete("/admin/users/:username", requireAuth, requireAdmin, async (c) => {
 
 app.notFound((c) => c.json({ error: "Not found" }, 404));
 
-// Direct download route — looks up by secret alias slug, not by file id.
-const directApp = new Hono<{ Bindings: Env; Variables: Vars }>();
+// /d/<alias> is served by the standalone worker-direct/ Worker on its own
+// domain now, not from here — see worker-direct/src/index.ts. Isolating it
+// as a separate deployment (rather than gating it inside this same app) means
+// there's no code path here that could ever serve it, or the SPA, on the
+// wrong origin.
 
-directApp.get("/d/:alias", async (c) => {
-  const alias = c.req.param("alias")!;
-  const row = await c.env.DB.prepare("SELECT * FROM files WHERE direct_alias = ?")
-    .bind(alias)
-    .first<FileRow>();
-  if (!row) return c.json({ error: "Not found" }, 404);
-
-  const obj = await c.env.BUCKET.get(row.id);
-  if (!obj) return c.json({ error: "File data missing" }, 404);
-
-  // Anonymous by design — this route carries no bearer token, so unlike the
-  // authed download path, individual hits are never logged (no per-user
-  // identity to record anyway). Just a plain counter, split out from
-  // `downloads` so direct-link traffic is visible separately.
-  c.executionCtx.waitUntil(
-    (async () => {
-      await c.env.DB.prepare(
-        "UPDATE files SET downloads = downloads + 1, direct_downloads = direct_downloads + 1 WHERE id = ?"
-      )
-        .bind(row.id)
-        .run();
-      await bumpDailyDownload(c.env, row.id);
-    })()
-  );
-
-  const headers = new Headers();
-  headers.set("Content-Type", withCharset(row.content_type));
-  headers.set("Content-Length", String(row.size));
-  headers.set(
-    "Content-Disposition",
-    `inline; filename*=UTF-8''${encodeURIComponent(row.filename)}`
-  );
-  // Allow embedding in <img>, <video>, <iframe>, etc. on any origin.
-  headers.set("Access-Control-Allow-Origin", "*");
-  return new Response(obj.body, { headers });
-});
-
-directApp.notFound((c) => c.json({ error: "Not found" }, 404));
-
-// Combine both apps
-const combinedApp = new Hono<{ Bindings: Env; Variables: Vars }>();
-
-// Origin isolation for direct-link content: once DIRECT_DOMAIN is configured
-// (a second custom domain bound to this Pages project, serving nothing but
-// /d/<alias>), /d/* only answers on that host, and no other Function route
-// (/api/*) answers on it. This keeps uploaded HTML/JS that a direct link
-// serves from ever sharing an origin with the app's own localStorage token.
-// Note: this only gates requests Cloudflare routes to a Function. The plain
-// SPA (index.html + JS bundle) is served by Pages' static-asset pipeline
-// independently of Functions, so it still loads if someone visits the bare
-// domain directly — harmless (a fully separate origin/localStorage), just
-// not blocked by this middleware.
-combinedApp.use("*", async (c, next) => {
-  const directDomain = c.env.DIRECT_DOMAIN;
-  if (!directDomain) return next();
-
-  const host = (c.req.header("Host") || "").toLowerCase();
-  const isDirectHost = host === directDomain.toLowerCase();
-  const isDirectPath = c.req.path.startsWith("/d/");
-
-  if (isDirectHost !== isDirectPath) {
-    return c.json({ error: "Not found" }, 404);
-  }
-  return next();
-});
-
-combinedApp.route("/", directApp);
-combinedApp.route("/", app);
-
-export const onRequest = handle(combinedApp);
+export const onRequest = handle(app);
