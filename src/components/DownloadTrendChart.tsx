@@ -18,7 +18,6 @@ export function DownloadTrendChart({
   }
 
   const total = data.reduce((sum, p) => sum + p.count, 0);
-  if (total === 0) return null;
 
   const max = Math.max(...data.map((p) => p.count), 1);
   const stepX = data.length > 1 ? (WIDTH - PAD_R) / (data.length - 1) : 0;
@@ -36,6 +35,7 @@ export function DownloadTrendChart({
       <h2 className="text-xs tracking-wide text-muted uppercase">
         Trend
       </h2>
+      {total > 0 ? (
       <svg
         viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
         className="mt-2 w-full"
@@ -67,6 +67,10 @@ export function DownloadTrendChart({
           strokeWidth={2}
         />
       </svg>
+      ) : (
+        <div className="mt-2 text-xs text-muted">No downloads in the last 7 days</div>
+      )
+      }
     </div>
   );
 }

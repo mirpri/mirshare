@@ -222,7 +222,6 @@ export default function Manage() {
             />
           </div>
           <Button
-            size="sm"
             variant="primary"
             icon={<UploadCloud size={14} />}
             onClick={() => fileInputRef.current?.click()}

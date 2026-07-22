@@ -17,6 +17,7 @@
   --color-info: var(--status-info);
   --font-mono: var(--font-mono);
   --radius-xs: var(--radius-sm);
+  --breakpoint-xs: 375px;
 }
 
 :root {

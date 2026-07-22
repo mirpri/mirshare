@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
-import { ArrowUpRight, Check, Copy, FileQuestion, Heart, Link2, User } from "lucide-react";
+import { ArrowUpRight, Check, Copy, FileQuestion, Heart, User } from "lucide-react";
 import { api, type DownloadProgress } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { formatBytes, formatDate } from "../lib/format";
@@ -132,7 +132,7 @@ export default function Share() {
   return (
     <div className="mx-auto max-w-lg">
       <Card>
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+        <div className="flex flex-col gap-3 xs:flex-row xs:items-start xs:justify-between xs:gap-4">
           <div className="flex min-w-0 items-center gap-4">
             <Icon size={32} className="mt-0.5 shrink-0 text-muted" />
             <div className="min-w-0">
@@ -140,7 +140,7 @@ export default function Share() {
                 {file.filename}
               </h1>
               <p className="mt-1 text-sm text-muted">
-                {formatBytes(file.size)} · shared by{" "}
+                {formatBytes(file.size)} · by{" "}
                 <OwnerInfo username={file.owner} />
               </p>
             </div>
@@ -165,6 +165,21 @@ export default function Share() {
         </dl>
 
         {file.downloads > 0 && <DownloadTrendChart data={daily} />}
+
+        {file.direct_link && file.direct_alias && token && (
+          <div className="mt-4">
+            <h2 className="text-xs tracking-wide text-muted uppercase">
+              Direct Link
+            </h2>
+            <div className="mt-3 flex flex-row gap-1">
+              <code className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap rounded-xs border border-border bg-card px-3 py-2 text-xs font-mono text-body">
+                {directLinkUrl(file.direct_alias)}
+              </code>
+              <Button onClick={copyDirectLink} icon={!copiedDirect ? <Copy size={14} />:<Check size={14} />} />
+              <Button onClick={openDirectLink} icon={<ArrowUpRight size={14} />} />
+            </div>
+          </div>
+        )}
 
         <div className="mt-6">
           {needsLogin ? (
@@ -205,24 +220,6 @@ export default function Share() {
             </div>
           )}
         </div>
-
-        {file.direct_link && file.direct_alias && token && (
-          <div className="mt-4 rounded-xs border border-accent bg-accent/5 p-4">
-            <div className="flex items-center gap-2">
-              <Link2 size={16} className="text-accent" />
-              <p className="text-sm font-semibold text-body">
-                Direct download link
-              </p>
-            </div>
-            <div className="mt-3 flex flex-col gap-1 sm:flex-row sm:items-center">
-              <code className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap rounded-xs border border-border bg-card px-3 py-2 text-xs font-mono text-body">
-                {directLinkUrl(file.direct_alias)}
-              </code>
-              <Button onClick={copyDirectLink} icon={!copiedDirect ? <Copy size={14} />:<Check size={14} />} />
-              <Button onClick={openDirectLink} icon={<ArrowUpRight size={14} />} />
-            </div>
-          </div>
-        )}
       </Card>
     </div>
   );

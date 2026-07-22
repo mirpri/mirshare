@@ -77,7 +77,7 @@ const mockLikers: LikerRecord[] = [
 ];
 
 function mockDailyDownloads(days: number): DailyDownloadPoint[] {
-  let dlData = [0,0,5,8,0,6,2,0,0,1,4,7,3,2,0]
+  let dlData = [0,0,0,0,0,0,0,5,8,0,6,2,0,0,1,4,7,3,2,0]
   return Array.from({ length: days }, (_, i) => {
     const day = new Date(now - (days - 1 - i) * 86_400_000)
       .toISOString()
