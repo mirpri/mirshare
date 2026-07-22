@@ -7,7 +7,21 @@ import { formatBytes, formatDate } from "../lib/format";
 import { fileIcon } from "../lib/fileIcon";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
-import type { FileMeta, PublicUserInfo } from "../../shared/types";
+import { DownloadTrendChart } from "../components/DownloadTrendChart";
+import type {
+  DailyDownloadPoint,
+  FileMeta,
+  PublicUserInfo,
+} from "../../shared/types";
+
+const DIRECT_DOMAIN = import.meta.env.VITE_DIRECT_DOMAIN;
+
+function directLinkUrl(alias: string): string {
+  const origin = DIRECT_DOMAIN
+    ? `https://${DIRECT_DOMAIN}`
+    : window.location.origin;
+  return `${origin}/d/${alias}`;
+}
 
 export default function Share() {
   const { id } = useParams<{ id: string }>();
@@ -19,6 +33,7 @@ export default function Share() {
   const [downloadError, setDownloadError] = useState<string | null>(null);
   const [dlProgress, setDlProgress] = useState<DownloadProgress | null>(null);
   const [copiedDirect, setCopiedDirect] = useState(false);
+  const [daily, setDaily] = useState<DailyDownloadPoint[] | null>(null);
 
   useEffect(() => {
     if (!id) return;
@@ -29,6 +44,15 @@ export default function Share() {
       .then(setFile)
       .catch((e) => setError(e.message));
   }, [id, token]);
+
+  useEffect(() => {
+    if (!file || file.downloads === 0) return;
+    setDaily(null);
+    api
+      .downloadsDaily(file.id, 7)
+      .then(setDaily)
+      .catch(() => setDaily([]));
+  }, [file?.id]);
 
   useEffect(() => {
     if (!file) return;
@@ -68,14 +92,14 @@ export default function Share() {
 
   function copyDirectLink() {
     if (!file || !file.direct_alias) return;
-    navigator.clipboard.writeText(`${window.location.origin}/d/${file.direct_alias}`);
+    navigator.clipboard.writeText(directLinkUrl(file.direct_alias));
     setCopiedDirect(true);
     setTimeout(() => setCopiedDirect(false), 1500);
   }
 
   function openDirectLink() {
     if (!file || !file.direct_alias) return;
-    window.open(`${window.location.origin}/d/${file.direct_alias}`, "_blank");
+    window.open(directLinkUrl(file.direct_alias), "_blank");
   }
 
   if (error)
@@ -140,6 +164,8 @@ export default function Share() {
           <Stat label="Updated" value={formatDate(file.updated_at)} />
         </dl>
 
+        {file.downloads > 0 && <DownloadTrendChart data={daily} />}
+
         <div className="mt-6">
           {needsLogin ? (
             <div className="flex items-center justify-between gap-3 rounded-xs bg-warning/15 px-4 py-3 text-sm text-warning">
@@ -190,7 +216,7 @@ export default function Share() {
             </div>
             <div className="mt-3 flex flex-col gap-1 sm:flex-row sm:items-center">
               <code className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap rounded-xs border border-border bg-card px-3 py-2 text-xs font-mono text-body">
-                {`${window.location.origin}/d/${file.direct_alias}`}
+                {directLinkUrl(file.direct_alias)}
               </code>
               <Button onClick={copyDirectLink} icon={!copiedDirect ? <Copy size={14} />:<Check size={14} />} />
               <Button onClick={openDirectLink} icon={<ArrowUpRight size={14} />} />

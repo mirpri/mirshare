@@ -1,9 +1,10 @@
 import { readToken } from "./auth";
 import type {
   AdminUserRow,
+  DailyDownloadPoint,
   DownloaderRecord,
-  FileAccess,
   FileMeta,
+  LikerRecord,
   PublicUserInfo,
 } from "../../shared/types";
 
@@ -46,14 +47,13 @@ export const api = {
 
   upload: (
     file: File,
-    opts: { access: FileAccess; track: boolean; direct_link?: boolean },
+    opts: { track: boolean; direct_link?: boolean },
     onProgress?: (pct: number) => void
   ) =>
     new Promise<FileMeta>((resolve, reject) => {
       const token = readToken();
       const params = new URLSearchParams({
         filename: file.name,
-        access: opts.access,
         track: opts.track ? "1" : "0",
         direct_link: opts.direct_link ? "1" : "0",
       });
@@ -87,11 +87,10 @@ export const api = {
 
   updateFile: (
     id: string,
-    opts: { filename?: string; access?: FileAccess; track?: boolean; direct_link?: boolean }
+    opts: { filename?: string; track?: boolean; direct_link?: boolean }
   ) => {
     const params = new URLSearchParams();
     if (opts.filename !== undefined) params.set("filename", opts.filename);
-    if (opts.access !== undefined) params.set("access", opts.access);
     if (opts.track !== undefined) params.set("track", opts.track ? "1" : "0");
     if (opts.direct_link !== undefined) params.set("direct_link", opts.direct_link ? "1" : "0");
     return request<FileMeta>(`/api/files/${id}?${params.toString()}`, {
@@ -145,6 +144,13 @@ export const api = {
 
   downloaders: (id: string) =>
     request<DownloaderRecord[]>(`/api/files/${id}/downloaders`),
+
+  likers: (id: string) => request<LikerRecord[]>(`/api/files/${id}/likers`),
+
+  downloadsDaily: (id: string, days = 30) =>
+    request<DailyDownloadPoint[]>(
+      `/api/files/${id}/downloads/daily?days=${days}`
+    ),
 
   // Public display info (nickname/avatar), fetched directly from mirpass.
   // No auth: it's public and cross-origin, like the widget's /userinfo call.

@@ -2,6 +2,7 @@
 
 interface ImportMetaEnv {
   readonly VITE_MIRPASS_APP_ID: string;
+  readonly VITE_DIRECT_DOMAIN?: string;
 }
 
 interface ImportMeta {

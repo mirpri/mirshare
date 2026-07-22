@@ -29,6 +29,8 @@ export interface FileMeta {
   direct_alias: string | null;
   views: number;
   downloads: number;
+  // Subset of `downloads` that came via the anonymous /d/<alias> direct link.
+  direct_downloads: number;
   likes: number;
   created_at: number;
   updated_at: number;
@@ -47,6 +49,16 @@ export interface PublicUserInfo {
 export interface DownloaderRecord {
   username: string | null;
   downloaded_at: number;
+}
+
+export interface LikerRecord {
+  username: string;
+  created_at: number;
+}
+
+export interface DailyDownloadPoint {
+  day: string; // 'YYYY-MM-DD', UTC
+  count: number;
 }
 
 export interface AdminUserRow {

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { DragEvent, ReactNode } from "react";
+import type { ReactNode } from "react";
 import {
   ArrowDown,
   ArrowUp,
@@ -28,11 +28,10 @@ import { Badge } from "../components/ui/Badge";
 import { Input } from "../components/ui/Input";
 import { Field } from "../components/ui/Field";
 import { Modal } from "../components/ui/Modal";
-import { Select } from "../components/ui/Select";
 import type {
   DownloaderRecord,
-  FileAccess,
   FileMeta,
+  LikerRecord,
 } from "../../shared/types";
 
 type SortKey =
@@ -55,6 +54,7 @@ export default function Manage() {
   const [viewingDownloaders, setViewingDownloaders] = useState<FileMeta | null>(
     null,
   );
+  const [viewingLikers, setViewingLikers] = useState<FileMeta | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => {
@@ -72,6 +72,64 @@ export default function Manage() {
   useEffect(() => {
     if (token) load();
   }, [token, load]);
+
+  // Making the whole window a drop target means the pointer regularly nears
+  // the top/bottom edge while dragging, which triggers the browser's native
+  // drag-auto-scroll — growing the page behind the fixed overlay and shoving
+  // its contents down. Lock body scroll for the duration, same as Modal does
+  // while a dialog is open.
+  useEffect(() => {
+    if (!dragOver) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [dragOver]);
+
+  // Dropping a file anywhere on the page uploads it — not just onto the file
+  // list. Native window listeners (not the div's React handlers) so this
+  // works no matter what's under the pointer, and so we can preventDefault
+  // early enough that the browser never tries to navigate to the file.
+  useEffect(() => {
+    if (!token) return;
+    const isFileDrag = (e: DragEvent) =>
+      !!e.dataTransfer?.types.includes("Files");
+
+    function onWindowDragOver(e: DragEvent) {
+      if (!isFileDrag(e)) return;
+      e.preventDefault();
+      setDragOver(true);
+    }
+    function onWindowDragLeave(e: DragEvent) {
+      // Only clear on leaving the window itself — crossing between child
+      // elements fires dragleave too, and would otherwise flicker.
+      if (
+        e.clientX <= 0 ||
+        e.clientY <= 0 ||
+        e.clientX >= window.innerWidth ||
+        e.clientY >= window.innerHeight
+      ) {
+        setDragOver(false);
+      }
+    }
+    function onWindowDrop(e: DragEvent) {
+      if (!isFileDrag(e)) return;
+      e.preventDefault();
+      setDragOver(false);
+      const f = e.dataTransfer?.files?.[0];
+      if (f) pickFile(f);
+    }
+
+    window.addEventListener("dragover", onWindowDragOver);
+    window.addEventListener("dragleave", onWindowDragLeave);
+    window.addEventListener("drop", onWindowDrop);
+    return () => {
+      window.removeEventListener("dragover", onWindowDragOver);
+      window.removeEventListener("dragleave", onWindowDragLeave);
+      window.removeEventListener("drop", onWindowDrop);
+    };
+  }, [token]);
 
   const used = user?.storage_used ?? 0;
   const limit = user?.storage_limit ?? 0;
@@ -117,13 +175,6 @@ export default function Manage() {
 
   function pickFile(f: File) {
     setPendingFile(f);
-  }
-
-  function onDrop(e: DragEvent) {
-    e.preventDefault();
-    setDragOver(false);
-    const f = e.dataTransfer.files?.[0];
-    if (f) pickFile(f);
   }
 
   if (!token)
@@ -193,18 +244,7 @@ export default function Manage() {
 
       {error && <p className="text-sm text-error">{error}</p>}
 
-      <div
-        onDragOver={(e) => {
-          e.preventDefault();
-          setDragOver(true);
-        }}
-        onDragLeave={() => setDragOver(false)}
-        onDrop={onDrop}
-        className={`rounded-xs border-2 border-dashed transition-colors ${
-          dragOver ? "border-accent bg-accent-soft" : "border-transparent"
-        }`}
-      >
-        <Card padding="0">
+      <Card padding="0">
           {loading ? (
             <div className="space-y-2 p-4">
               {[0, 1, 2].map((i) => (
@@ -331,6 +371,7 @@ export default function Manage() {
                               toast("Link copied", "success");
                             }}
                             onDownloaders={() => setViewingDownloaders(f)}
+                            onLikers={() => setViewingLikers(f)}
                             onEdit={() => setEditing(f)}
                             onDelete={() => setDeleting(f)}
                           />
@@ -342,8 +383,7 @@ export default function Manage() {
               </table>
             </div>
           )}
-        </Card>
-      </div>
+      </Card>
 
       {pendingFile && (
         <UploadDialog
@@ -396,6 +436,24 @@ export default function Manage() {
           onClose={() => setViewingDownloaders(null)}
         />
       )}
+
+      {viewingLikers && (
+        <LikersDialog
+          file={viewingLikers}
+          onClose={() => setViewingLikers(null)}
+        />
+      )}
+
+      {dragOver && (
+        <div
+          className="fixed inset-0 z-[2000] flex flex-col items-center justify-center gap-3 backdrop-blur-sm"
+          style={{ background: "color-mix(in srgb, var(--surface-page) 70%, transparent)" }}
+        >
+          <UploadCloud size={56} className="text-accent" />
+          <p className="text-lg font-semibold text-body">Drop to upload</p>
+          <p className="text-sm text-muted">Release the file anywhere on this page</p>
+        </div>
+      )}
     </div>
   );
 }
@@ -426,12 +484,14 @@ function RowActions({
   file,
   onCopy,
   onDownloaders,
+  onLikers,
   onEdit,
   onDelete,
 }: {
   file: FileMeta;
   onCopy: () => void;
   onDownloaders: () => void;
+  onLikers: () => void;
   onEdit: () => void;
   onDelete: () => void;
 }) {
@@ -453,6 +513,15 @@ function RowActions({
           className={`${btn} hover:text-accent`}
         >
           <Users size={14} />
+        </button>
+      )}
+      {file.likes > 0 && (
+        <button
+          title="Likers"
+          onClick={onLikers}
+          className={`${btn} hover:text-accent`}
+        >
+          <Heart size={14} />
         </button>
       )}
       <button
@@ -486,7 +555,6 @@ function UploadDialog({
   onClose: () => void;
   onUploaded: () => void;
 }) {
-  const [access, setAccess] = useState<FileAccess>("everyone");
   const [track, setTrack] = useState(false);
   const [directLink, setDirectLink] = useState(false);
   const [progress, setProgress] = useState<number | null>(null);
@@ -504,11 +572,7 @@ function UploadDialog({
     }
     setProgress(0);
     try {
-      await api.upload(
-        file,
-        { access, track, direct_link: directLink },
-        setProgress,
-      );
+      await api.upload(file, { track, direct_link: directLink }, setProgress);
       onUploaded();
     } catch (e) {
       setError((e as Error).message);
@@ -529,15 +593,6 @@ function UploadDialog({
           {file.name}{" "}
           <span className="text-muted">· {formatBytes(file.size)}</span>
         </p>
-        <Field label="Who can download">
-          <Select
-            value={access}
-            onChange={(e) => setAccess(e.target.value as FileAccess)}
-          >
-            <option value="everyone">Everyone</option>
-            <option value="logged_in">Logged-in users only</option>
-          </Select>
-        </Field>
         {isPro && (
           <div className="flex flex-col gap-2 text-sm text-muted">
             <label className="flex items-center gap-2">
@@ -546,7 +601,7 @@ function UploadDialog({
                 checked={track}
                 onChange={(e) => setTrack(e.target.checked)}
               />
-              Record who downloads
+              Require login &amp; record who downloads
             </label>
             <label className="flex items-center gap-2">
               <input
@@ -575,7 +630,6 @@ function EditDialog({
 }) {
   const { user } = useAuth();
   const [filename, setFilename] = useState(file.filename);
-  const [access, setAccess] = useState<FileAccess>(file.access);
   const [track, setTrack] = useState(file.track_downloads);
   const [directLink, setDirectLink] = useState(file.direct_link);
   const [busy, setBusy] = useState(false);
@@ -587,7 +641,6 @@ function EditDialog({
     try {
       await api.updateFile(file.id, {
         filename,
-        access,
         track,
         direct_link: directLink,
       });
@@ -623,15 +676,6 @@ function EditDialog({
             onChange={(e) => setFilename(e.target.value)}
           />
         </Field>
-        <Field label="Who can download">
-          <Select
-            value={access}
-            onChange={(e) => setAccess(e.target.value as FileAccess)}
-          >
-            <option value="everyone">Everyone</option>
-            <option value="logged_in">Logged-in only</option>
-          </Select>
-        </Field>
         {user?.is_pro && (
           <div className="flex flex-col gap-2 text-sm text-muted">
             <label className="flex items-center gap-2">
@@ -640,7 +684,7 @@ function EditDialog({
                 checked={track}
                 onChange={(e) => setTrack(e.target.checked)}
               />
-              Record who downloads
+              Require login &amp; record who downloads
             </label>
             <label className="flex items-center gap-2">
               <input
@@ -713,6 +757,46 @@ function DownloadersDialog({
             <li key={i} className="flex justify-between">
               <span>{d.username ?? "Anonymous"}</span>
               <span className="text-muted">{formatDate(d.downloaded_at)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Modal>
+  );
+}
+
+function LikersDialog({
+  file,
+  onClose,
+}: {
+  file: FileMeta;
+  onClose: () => void;
+}) {
+  const [likers, setLikers] = useState<LikerRecord[] | null>(null);
+
+  useEffect(() => {
+    api
+      .likers(file.id)
+      .then(setLikers)
+      .catch(() => setLikers([]));
+  }, [file.id]);
+
+  return (
+    <Modal
+      title={`Likers · ${file.filename}`}
+      footer={<Button onClick={onClose}>Close</Button>}
+      onCancel={onClose}
+    >
+      {likers === null ? (
+        <p className="text-muted">Loading…</p>
+      ) : likers.length === 0 ? (
+        <p className="text-muted">No likes yet.</p>
+      ) : (
+        <ul className="space-y-1 text-sm">
+          {likers.map((l, i) => (
+            <li key={i} className="flex justify-between">
+              <span>{l.username}</span>
+              <span className="text-muted">{formatDate(l.created_at)}</span>
             </li>
           ))}
         </ul>

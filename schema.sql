@@ -30,6 +30,8 @@ CREATE TABLE IF NOT EXISTS files (
   direct_alias   TEXT UNIQUE,
   views          INTEGER NOT NULL DEFAULT 0,
   downloads      INTEGER NOT NULL DEFAULT 0,
+  -- Subset of `downloads` served via the anonymous /d/<alias> direct link.
+  direct_downloads INTEGER NOT NULL DEFAULT 0,
   created_at     INTEGER NOT NULL,
   updated_at     INTEGER NOT NULL
 );
@@ -46,6 +48,17 @@ CREATE TABLE IF NOT EXISTS likes (
   created_at INTEGER NOT NULL,
   PRIMARY KEY (file_id, username)
 );
+
+-- Daily download counts, per file, for the trend chart. One row per
+-- (file, day) that saw at least one download; days with none simply have no
+-- row (the API zero-fills gaps when it builds a chart series).
+CREATE TABLE IF NOT EXISTS download_daily (
+  file_id TEXT NOT NULL REFERENCES files(id) ON DELETE CASCADE,
+  day     TEXT NOT NULL,          -- 'YYYY-MM-DD', UTC
+  count   INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (file_id, day)
+);
+CREATE INDEX IF NOT EXISTS idx_download_daily_file ON download_daily(file_id);
 
 -- Download audit log, populated only for files with track_downloads = 1.
 CREATE TABLE IF NOT EXISTS download_logs (

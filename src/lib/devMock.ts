@@ -5,8 +5,10 @@
 // production (see the import.meta.env.DEV guard in main.tsx).
 import type {
   AdminUserRow,
+  DailyDownloadPoint,
   DownloaderRecord,
   FileMeta,
+  LikerRecord,
   UserProfile,
 } from "../../shared/types";
 
@@ -37,6 +39,7 @@ let mockFiles: FileMeta[] = [
     direct_alias: null,
     views: 12,
     downloads: 4,
+    direct_downloads: 0,
     likes: 2,
     created_at: now - 3 * 86_400_000,
     updated_at: now - 3_600_000,
@@ -55,6 +58,7 @@ let mockFiles: FileMeta[] = [
     direct_alias: "a1b2c3d4",
     views: 3,
     downloads: 1,
+    direct_downloads: 1,
     likes: 1,
     created_at: now - 86_400_000,
     updated_at: now - 86_400_000,
@@ -67,6 +71,22 @@ const mockDownloaders: DownloaderRecord[] = [
   { username: "alice", downloaded_at: now - 7_200_000 },
   { username: null, downloaded_at: now - 3_600_000 },
 ];
+
+const mockLikers: LikerRecord[] = [
+  { username: "alice", created_at: now - 5_400_000 },
+];
+
+function mockDailyDownloads(days: number): DailyDownloadPoint[] {
+  let dlData = [0,0,5,8,0,6,2,0,0,1,4,7,3,2,0]
+  return Array.from({ length: days }, (_, i) => {
+    const day = new Date(now - (days - 1 - i) * 86_400_000)
+      .toISOString()
+      .slice(0, 10);
+    // A little synthetic trend so the chart has something to show.
+    const count = dlData[i % dlData.length];
+    return { day, count };
+  });
+}
 
 // Shaped like the real mirpass /user/info payload (camelCase avatarUrl).
 const mockPublicUsers: Record<
@@ -148,12 +168,21 @@ export function installDevMock() {
         return json({ liked: file.liked_by_me, likes: file.likes });
       }
       if (path.endsWith("/downloaders")) return json(mockDownloaders);
+      if (path.endsWith("/likers")) return json(mockLikers);
+      if (path.includes("/downloads/daily")) {
+        const params = new URLSearchParams(url.split("?")[1] ?? "");
+        const days = parseInt(params.get("days") || "30", 10);
+        return json(mockDailyDownloads(days));
+      }
       if (method === "GET") return file ? json(file) : json({ error: "Not found" }, 404);
       if (method === "PATCH" && file) {
         const params = new URLSearchParams(url.split("?")[1] ?? "");
         if (params.has("filename")) file.filename = params.get("filename")!;
-        if (params.has("access")) file.access = params.get("access") as FileMeta["access"];
-        if (params.has("track")) file.track_downloads = params.get("track") === "1";
+        // "Require login" and "log downloaders" are one switch — see _handler.ts.
+        if (params.has("track")) {
+          file.track_downloads = params.get("track") === "1";
+          file.access = file.track_downloads ? "logged_in" : "everyone";
+        }
         if (params.has("direct_link")) {
           const on = params.get("direct_link") === "1";
           file.direct_link = on;

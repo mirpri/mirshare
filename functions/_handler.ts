@@ -3,9 +3,11 @@ import { handle } from "hono/cloudflare-pages";
 import { cors } from "hono/cors";
 import type {
   AdminUserRow,
+  DailyDownloadPoint,
   DownloaderRecord,
   FileAccess,
   FileMeta,
+  LikerRecord,
   UserProfile,
 } from "../shared/types";
 
@@ -17,6 +19,13 @@ interface Env {
   MIRPASS_API_URL: string;
   DEFAULT_STORAGE_LIMIT: string;
   MAX_FILE_SIZE: string;
+  // Hostname that /d/<alias> is isolated to (e.g. "dl.mirpri.com"), bound as a
+  // second custom domain on this same Pages project. Uploaded HTML/JS served
+  // there can't reach the main app's origin — and therefore can't read the
+  // mirpass token out of its localStorage — the way it could if direct links
+  // stayed same-origin with the rest of the app. Leave unset to disable the
+  // gate (e.g. local dev, or before the second domain is configured).
+  DIRECT_DOMAIN?: string;
 }
 
 // The authenticated user attached to the request context.
@@ -57,6 +66,20 @@ app.get("/health", (c) =>
 
 const now = () => Date.now();
 
+// 'YYYY-MM-DD' in UTC — the bucket key for the daily download chart.
+function utcDay(ts = Date.now()): string {
+  return new Date(ts).toISOString().slice(0, 10);
+}
+
+async function bumpDailyDownload(env: Env, fileId: string): Promise<void> {
+  await env.DB.prepare(
+    `INSERT INTO download_daily (file_id, day, count) VALUES (?, ?, 1)
+     ON CONFLICT (file_id, day) DO UPDATE SET count = count + 1`
+  )
+    .bind(fileId, utcDay())
+    .run();
+}
+
 function genId(len = 12): string {
   const alphabet =
     "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
@@ -64,6 +87,23 @@ function genId(len = 12): string {
   let out = "";
   for (const b of bytes) out += alphabet[b % alphabet.length];
   return out;
+}
+
+// Uploaded files are always stored/read as UTF-8 text. Browsers set e.g. just
+// "text/html" (no charset) on upload, and without a charset in the response
+// header they fall back to guessing the encoding — garbling non-ASCII (e.g.
+// Chinese) content that lacks its own <meta charset> tag. Force charset=utf-8
+// on text-ish types so served files always render correctly.
+function withCharset(contentType: string): string {
+  if (/charset=/i.test(contentType)) return contentType;
+  const base = contentType.split(";")[0]!.trim().toLowerCase();
+  const isText =
+    base.startsWith("text/") ||
+    base === "application/json" ||
+    base === "application/javascript" ||
+    base === "application/xml" ||
+    base === "image/svg+xml";
+  return isText ? `${contentType}; charset=utf-8` : contentType;
 }
 
 function bearer(c: { req: { header: (n: string) => string | undefined } }) {
@@ -209,6 +249,7 @@ interface FileRow {
   direct_alias: string | null;
   views: number;
   downloads: number;
+  direct_downloads: number;
   created_at: number;
   updated_at: number;
 }
@@ -265,6 +306,7 @@ async function toFileMeta(
     direct_alias: loggedIn ? row.direct_alias : null,
     views: row.views,
     downloads: row.downloads,
+    direct_downloads: row.direct_downloads,
     likes: likeRow?.n ?? 0,
     created_at: row.created_at,
     updated_at: row.updated_at,
@@ -316,19 +358,21 @@ app.post("/files", requireAuth, async (c) => {
   const user = c.get("user")!;
   const url = new URL(c.req.url);
   const filename = (url.searchParams.get("filename") || "file").slice(0, 255);
-  const access: FileAccess =
-    url.searchParams.get("access") === "logged_in" ? "logged_in" : "everyone";
+  // "Require login" and "log downloaders" are one switch: requiring login is
+  // what makes a logged download identity meaningful, so there's no
+  // standalone "logged_in but not tracked" or "tracked but anonymous" state.
   const track = url.searchParams.get("track") === "1" ? 1 : 0;
+  const access: FileAccess = track ? "logged_in" : "everyone";
   const wantDirect = url.searchParams.get("direct_link") === "1";
   const contentType =
     c.req.header("Content-Type") || "application/octet-stream";
 
-  // Only pro users can enable direct links or download tracking
+  // Only pro users can enable direct links or require-login+tracking
   if (wantDirect && !user.is_pro) {
     return c.json({ error: "Direct links are a pro feature" }, 403);
   }
   if (track && !user.is_pro) {
-    return c.json({ error: "Download tracking is a pro feature" }, 403);
+    return c.json({ error: "Requiring login and tracking downloads is a pro feature" }, 403);
   }
 
   if (!c.req.raw.body) return c.json({ error: "Empty body" }, 400);
@@ -413,16 +457,18 @@ app.patch("/files/:id", requireAuth, async (c) => {
 
   if (url.searchParams.has("filename"))
     filename = url.searchParams.get("filename")!.slice(0, 255);
-  if (url.searchParams.has("access"))
-    access =
-      url.searchParams.get("access") === "logged_in" ? "logged_in" : "everyone";
+  // "Require login" and "log downloaders" are one switch — see the note in
+  // POST /files. Setting `track` moves `access` in lockstep.
   if (url.searchParams.has("track")) {
     const newTrack = url.searchParams.get("track") === "1" ? 1 : 0;
-    // Only pro users can enable download tracking
     if (newTrack && !user.is_pro) {
-      return c.json({ error: "Download tracking is a pro feature" }, 403);
+      return c.json(
+        { error: "Requiring login and tracking downloads is a pro feature" },
+        403
+      );
     }
     track = newTrack;
+    access = newTrack ? "logged_in" : "everyone";
   }
   if (url.searchParams.has("direct_link")) {
     const wantDirect = url.searchParams.get("direct_link") === "1";
@@ -509,6 +555,7 @@ async function handleDownload(c: AppContext) {
       )
         .bind(id)
         .run();
+      await bumpDailyDownload(c.env, id);
       if (row.track_downloads) {
         await c.env.DB.prepare(
           "INSERT INTO download_logs (file_id, username, downloaded_at) VALUES (?, ?, ?)"
@@ -520,7 +567,7 @@ async function handleDownload(c: AppContext) {
   );
 
   const headers = new Headers();
-  headers.set("Content-Type", row.content_type);
+  headers.set("Content-Type", withCharset(row.content_type));
   headers.set("Content-Length", String(row.size));
   headers.set(
     "Content-Disposition",
@@ -530,6 +577,37 @@ async function handleDownload(c: AppContext) {
 }
 
 app.get("/files/:id/download", optionalAuth, handleDownload);
+
+// Zero-filled daily download counts for the trend chart (default: last 30
+// days). Visibility matches /files/:id — the count itself isn't gated by
+// access level, only the file bytes are.
+app.get("/files/:id/downloads/daily", optionalAuth, async (c) => {
+  const id = c.req.param("id")!;
+  const url = new URL(c.req.url);
+  const days = Math.min(
+    Math.max(parseInt(url.searchParams.get("days") || "30", 10) || 30, 1),
+    365
+  );
+
+  const row = await c.env.DB.prepare("SELECT id FROM files WHERE id = ?")
+    .bind(id)
+    .first<{ id: string }>();
+  if (!row) return c.json({ error: "Not found" }, 404);
+
+  const { results } = await c.env.DB.prepare(
+    "SELECT day, count FROM download_daily WHERE file_id = ? AND day >= date('now', ?) ORDER BY day"
+  )
+    .bind(id, `-${days} days`)
+    .all<{ day: string; count: number }>();
+
+  const byDay = new Map((results ?? []).map((r) => [r.day, r.count]));
+  const todayMs = Date.now();
+  const series: DailyDownloadPoint[] = Array.from({ length: days }, (_, i) => {
+    const day = utcDay(todayMs - (days - 1 - i) * 86400000);
+    return { day, count: byDay.get(day) ?? 0 };
+  });
+  return c.json(series);
+});
 
 // Owner-only list of who downloaded a tracked file.
 app.get("/files/:id/downloaders", requireAuth, async (c) => {
@@ -587,6 +665,24 @@ app.post("/files/:id/like", requireAuth, async (c) => {
     .bind(id)
     .first<{ n: number }>();
   return c.json({ liked: !liked, likes: n?.n ?? 0 });
+});
+
+// Owner-only list of who liked a file.
+app.get("/files/:id/likers", requireAuth, async (c) => {
+  const user = c.get("user")!;
+  const id = c.req.param("id")!;
+  const row = await c.env.DB.prepare("SELECT owner FROM files WHERE id = ?")
+    .bind(id)
+    .first<{ owner: string }>();
+  if (!row) return c.json({ error: "Not found" }, 404);
+  if (row.owner !== user.username) return c.json({ error: "Forbidden" }, 403);
+
+  const { results } = await c.env.DB.prepare(
+    "SELECT username, created_at FROM likes WHERE file_id = ? ORDER BY created_at DESC"
+  )
+    .bind(id)
+    .all<LikerRecord>();
+  return c.json(results ?? []);
 });
 
 // ------------------------------------------------------------------
@@ -653,6 +749,7 @@ app.delete("/admin/files/:id", requireAuth, requireAdmin, async (c) => {
   await c.env.BUCKET.delete(id);
   await c.env.DB.batch([
     c.env.DB.prepare("DELETE FROM download_logs WHERE file_id = ?").bind(id),
+    c.env.DB.prepare("DELETE FROM download_daily WHERE file_id = ?").bind(id),
     c.env.DB.prepare("DELETE FROM likes WHERE file_id = ?").bind(id),
     c.env.DB.prepare("DELETE FROM files WHERE id = ?").bind(id),
   ]);
@@ -734,6 +831,9 @@ app.delete("/admin/users/:username", requireAuth, requireAdmin, async (c) => {
     c.env.DB.prepare(
       "DELETE FROM likes WHERE file_id IN (SELECT id FROM files WHERE owner = ?)"
     ).bind(target),
+    c.env.DB.prepare(
+      "DELETE FROM download_daily WHERE file_id IN (SELECT id FROM files WHERE owner = ?)"
+    ).bind(target),
     c.env.DB.prepare("DELETE FROM likes WHERE username = ?").bind(target),
     c.env.DB.prepare("DELETE FROM download_logs WHERE username = ?").bind(
       target
@@ -760,25 +860,23 @@ directApp.get("/d/:alias", async (c) => {
   const obj = await c.env.BUCKET.get(row.id);
   if (!obj) return c.json({ error: "File data missing" }, 404);
 
+  // Anonymous by design — this route carries no bearer token, so unlike the
+  // authed download path, individual hits are never logged (no per-user
+  // identity to record anyway). Just a plain counter, split out from
+  // `downloads` so direct-link traffic is visible separately.
   c.executionCtx.waitUntil(
     (async () => {
       await c.env.DB.prepare(
-        "UPDATE files SET downloads = downloads + 1 WHERE id = ?"
+        "UPDATE files SET downloads = downloads + 1, direct_downloads = direct_downloads + 1 WHERE id = ?"
       )
         .bind(row.id)
         .run();
-      if (row.track_downloads) {
-        await c.env.DB.prepare(
-          "INSERT INTO download_logs (file_id, username, downloaded_at) VALUES (?, ?, ?)"
-        )
-          .bind(row.id, null, now())
-          .run();
-      }
+      await bumpDailyDownload(c.env, row.id);
     })()
   );
 
   const headers = new Headers();
-  headers.set("Content-Type", row.content_type);
+  headers.set("Content-Type", withCharset(row.content_type));
   headers.set("Content-Length", String(row.size));
   headers.set(
     "Content-Disposition",
@@ -793,6 +891,31 @@ directApp.notFound((c) => c.json({ error: "Not found" }, 404));
 
 // Combine both apps
 const combinedApp = new Hono<{ Bindings: Env; Variables: Vars }>();
+
+// Origin isolation for direct-link content: once DIRECT_DOMAIN is configured
+// (a second custom domain bound to this Pages project, serving nothing but
+// /d/<alias>), /d/* only answers on that host, and no other Function route
+// (/api/*) answers on it. This keeps uploaded HTML/JS that a direct link
+// serves from ever sharing an origin with the app's own localStorage token.
+// Note: this only gates requests Cloudflare routes to a Function. The plain
+// SPA (index.html + JS bundle) is served by Pages' static-asset pipeline
+// independently of Functions, so it still loads if someone visits the bare
+// domain directly — harmless (a fully separate origin/localStorage), just
+// not blocked by this middleware.
+combinedApp.use("*", async (c, next) => {
+  const directDomain = c.env.DIRECT_DOMAIN;
+  if (!directDomain) return next();
+
+  const host = (c.req.header("Host") || "").toLowerCase();
+  const isDirectHost = host === directDomain.toLowerCase();
+  const isDirectPath = c.req.path.startsWith("/d/");
+
+  if (isDirectHost !== isDirectPath) {
+    return c.json({ error: "Not found" }, 404);
+  }
+  return next();
+});
+
 combinedApp.route("/", directApp);
 combinedApp.route("/", app);
 
