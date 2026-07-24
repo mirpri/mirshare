@@ -6,7 +6,7 @@ export default function Home() {
   const { token, login } = useAuth();
   return (
     <div
-      className="mx-auto flex min-h-[60vh] max-w-2xl flex-col items-center justify-center text-center"
+      className="mx-auto flex flex-1 max-w-2xl flex-col items-center justify-center text-center"
       style={{ animation: "mp-fade 0.3s var(--ease-out)" }}
     >
       <span className="mb-3 font-mono text-xs tracking-wide text-muted">

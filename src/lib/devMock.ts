@@ -142,6 +142,10 @@ export function installDevMock() {
     const path = url.replace(location.origin, "");
     const method = (init?.method ?? "GET").toUpperCase();
 
+    if (path.startsWith("/api/") || url.includes("/user/info")) {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+
     if (path === "/api/me") return json(mockUser);
 
     // Public user info is fetched directly from mirpass (absolute URL), so

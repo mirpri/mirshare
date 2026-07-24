@@ -104,24 +104,23 @@ export default function Share() {
 
   if (error)
     return (
-      <div className="mx-auto max-w-lg text-center">
-        <Card className="flex flex-col items-center gap-3 py-10">
-          <FileQuestion size={32} className="text-muted" />
-          <p className="text-body">File not found or access removed.</p>
-          <Link to="/">
-            <Button size="sm">Back home</Button>
-          </Link>
+      <div className="mx-auto w-full max-w-lg text-center">
+        <Card>
+          <div className="flex flex-col items-center gap-6 py-6">
+            <FileQuestion size={32} className="text-muted" />
+            <p className="text-body">File not found.</p>
+          </div>
         </Card>
       </div>
     );
 
   if (!file)
     return (
-      <div className="mx-auto max-w-lg">
+      <div className="mx-auto w-full max-w-lg">
         <Card className="space-y-4">
-          <div className="h-6 w-2/3 animate-pulse rounded-xs bg-hover my-2" />
-          <div className="h-4 w-1/3 animate-pulse rounded-xs bg-hover my-2" />
-          <div className="h-10 w-full animate-pulse rounded-xs bg-hover my-2" />
+          <div className="my-2 h-6 w-2/3 animate-pulse rounded-xs bg-hover" />
+          <div className="my-2 h-4 w-1/3 animate-pulse rounded-xs bg-hover" />
+          <div className="my-2 h-10 w-full animate-pulse rounded-xs bg-hover" />
         </Card>
       </div>
     );
@@ -130,7 +129,7 @@ export default function Share() {
   const Icon = fileIcon(file.filename);
 
   return (
-    <div className="mx-auto max-w-lg">
+    <div className="mx-auto w-full max-w-lg">
       <Card>
         <div className="flex flex-col gap-3 xs:flex-row xs:items-start xs:justify-between xs:gap-4">
           <div className="flex min-w-0 items-center gap-4">

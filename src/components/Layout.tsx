@@ -1,5 +1,5 @@
 import { Link, NavLink } from "react-router-dom";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useAuth } from "../lib/auth";
 
 function navClass({ isActive }: { isActive: boolean }) {
@@ -12,11 +12,21 @@ function navClass({ isActive }: { isActive: boolean }) {
 
 export default function Layout({ children }: { children: ReactNode }) {
   const { token, user } = useAuth();
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 0);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   return (
     <div className="flex min-h-screen flex-col bg-page text-body">
       <header
-        className="sticky top-0 z-10 border-b border-border bg-card"
+        className={`sticky top-0 z-10 border-b transition-colors ${
+          scrolled ? "border-border bg-card" : "border-border/50 bg-transparent"
+        }`}
       >
         <div className="mx-auto flex max-w-5xl items-center gap-2 px-4 py-2">
           <Link to="/" className="mr-2 flex items-center gap-2">
@@ -42,7 +52,7 @@ export default function Layout({ children }: { children: ReactNode }) {
           </div>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8">{children}</main>
+      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col px-4 py-8">{children}</main>
       <footer className="mx-auto max-w-5xl px-4 py-3 text-center text-xs text-muted">
         <a href="https://github.com/mirpri/mirshare">Mirshare</a>
         &nbsp;· &copy; 2026&nbsp;

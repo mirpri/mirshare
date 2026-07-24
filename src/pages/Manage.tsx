@@ -14,8 +14,6 @@ import {
   Search,
   Trash2,
   UploadCloud,
-  UserCheck,
-  Users,
 } from "lucide-react";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
@@ -317,9 +315,6 @@ export default function Manage() {
                             >
                               {f.filename}
                             </a>
-                            {f.access === "logged_in" && (
-                              <UserCheck size={13} />
-                            )}
                           </div>
                         </td>
                         <td className="px-4 py-2.5 whitespace-nowrap text-muted">
@@ -350,7 +345,9 @@ export default function Manage() {
                           className="px-4 py-2.5 whitespace-nowrap text-muted"
                           title="Downloads"
                         >
-                          <span className="inline-flex items-center gap-1">
+                          <span className={`inline-flex items-center gap-1 ${f.track_downloads ? "hover:text-accent hover:border-accent cursor-pointer border-dashed border-b border-muted" : "text-muted"}`}
+                            onClick={()=>{f.track_downloads&&setViewingDownloaders(f)}}
+                          >
                             <Download size={13} /> {f.downloads}
                           </span>
                         </td>
@@ -358,7 +355,7 @@ export default function Manage() {
                           className="px-4 py-2.5 whitespace-nowrap text-muted"
                           title="Likes"
                         >
-                          <span className="inline-flex items-center gap-1">
+                          <span className={`inline-flex items-center gap-1 ${f.likes>0?"hover:text-accent hover:border-accent cursor-pointer border-dashed border-b border-muted":"text-muted"}`} onClick={()=>{f.likes>0&&setViewingLikers(f)}}>
                             <Heart size={13} /> {f.likes}
                           </span>
                         </td>
@@ -480,10 +477,7 @@ function Th({
 }
 
 function RowActions({
-  file,
   onCopy,
-  onDownloaders,
-  onLikers,
   onEdit,
   onDelete,
 }: {
@@ -505,24 +499,6 @@ function RowActions({
       >
         <Copy size={14} />
       </button>
-      {file.track_downloads && (
-        <button
-          title="Downloaders"
-          onClick={onDownloaders}
-          className={`${btn} hover:text-accent`}
-        >
-          <Users size={14} />
-        </button>
-      )}
-      {file.likes > 0 && (
-        <button
-          title="Likers"
-          onClick={onLikers}
-          className={`${btn} hover:text-accent`}
-        >
-          <Heart size={14} />
-        </button>
-      )}
       <button
         title="Edit"
         onClick={onEdit}
@@ -600,7 +576,7 @@ function UploadDialog({
                 checked={track}
                 onChange={(e) => setTrack(e.target.checked)}
               />
-              Require login &amp; record who downloads
+              Record downloaders (Requires login)
             </label>
             <label className="flex items-center gap-2">
               <input
@@ -683,7 +659,7 @@ function EditDialog({
                 checked={track}
                 onChange={(e) => setTrack(e.target.checked)}
               />
-              Require login &amp; record who downloads
+              Record downloaders (Requires login)
             </label>
             <label className="flex items-center gap-2">
               <input
