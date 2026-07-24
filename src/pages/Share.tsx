@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useParams, Link } from "react-router-dom";
 import { ArrowUpRight, Check, Copy, FileQuestion, Heart, User } from "lucide-react";
 import { api, type DownloadProgress } from "../lib/api";
@@ -24,8 +24,21 @@ function directLinkUrl(alias: string): string {
 }
 
 export default function Share() {
+  const innerRef = useRef<HTMLDivElement>(null);
+  const [height, setHeight] = useState<number | "auto">("auto");
   const { id } = useParams<{ id: string }>();
   const { token, user, login } = useAuth();
+
+  useEffect(() => {
+    if (!innerRef.current) return;
+    const observer = new ResizeObserver(() => {
+      if (innerRef.current) {
+        setHeight(innerRef.current.offsetHeight);
+      }
+    });
+    observer.observe(innerRef.current);
+    return () => observer.disconnect();
+  }, []);
   const [file, setFile] = useState<FileMeta | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -102,35 +115,33 @@ export default function Share() {
     window.open(directLinkUrl(file.direct_alias), "_blank");
   }
 
-  if (error)
-    return (
-      <div className="mx-auto w-full max-w-lg text-center">
-        <Card>
-          <div className="flex flex-col items-center gap-6 py-6">
-            <FileQuestion size={32} className="text-muted" />
-            <p className="text-body">File not found.</p>
-          </div>
-        </Card>
-      </div>
+  let content;
+  if (error) {
+    content = (
+      <Card key="error">
+        <div className="flex flex-col items-center gap-3 py-10 text-center">
+          <FileQuestion size={32} className="text-muted" />
+          <p className="text-body">File not found or access removed.</p>
+          <Link to="/">
+            <Button size="sm">Back home</Button>
+          </Link>
+        </div>
+      </Card>
     );
-
-  if (!file)
-    return (
-      <div className="mx-auto w-full max-w-lg">
-        <Card className="space-y-4">
-          <div className="my-2 h-6 w-2/3 animate-pulse rounded-xs bg-hover" />
-          <div className="my-2 h-4 w-1/3 animate-pulse rounded-xs bg-hover" />
-          <div className="my-2 h-10 w-full animate-pulse rounded-xs bg-hover" />
-        </Card>
-      </div>
+  } else if (!file) {
+    content = (
+      <Card key="loading" className="space-y-4">
+        <div className="my-2 h-6 w-2/3 animate-pulse rounded-xs bg-hover" />
+        <div className="my-2 h-4 w-1/3 animate-pulse rounded-xs bg-hover" />
+        <div className="my-2 h-10 w-full animate-pulse rounded-xs bg-hover" />
+      </Card>
     );
+  } else {
+    const needsLogin = file.access === "logged_in" && !token;
+    const Icon = fileIcon(file.filename);
 
-  const needsLogin = file.access === "logged_in" && !token;
-  const Icon = fileIcon(file.filename);
-
-  return (
-    <div className="mx-auto w-full max-w-lg">
-      <Card>
+    content = (
+      <Card key="data">
         <div className="flex flex-col gap-3 xs:flex-row xs:items-start xs:justify-between xs:gap-4">
           <div className="flex min-w-0 items-center gap-4">
             <Icon size={32} className="mt-0.5 shrink-0 text-muted" />
@@ -220,6 +231,17 @@ export default function Share() {
           )}
         </div>
       </Card>
+    );
+  }
+
+  return (
+    <div
+      className="mx-auto w-full max-w-lg overflow-hidden transition-[height] duration-300 ease-in-out"
+      style={{ height: height === "auto" ? "auto" : height }}
+    >
+      <div ref={innerRef}>
+        {content}
+      </div>
     </div>
   );
 }

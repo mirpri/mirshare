@@ -1,4 +1,4 @@
-import { Link, NavLink } from "react-router-dom";
+import { Link, NavLink, useLocation } from "react-router-dom";
 import { useEffect, useState, type ReactNode } from "react";
 import { useAuth } from "../lib/auth";
 
@@ -12,6 +12,7 @@ function navClass({ isActive }: { isActive: boolean }) {
 
 export default function Layout({ children }: { children: ReactNode }) {
   const { token, user } = useAuth();
+  const location = useLocation();
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
@@ -52,7 +53,9 @@ export default function Layout({ children }: { children: ReactNode }) {
           </div>
         </div>
       </header>
-      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col px-4 py-8">{children}</main>
+      <main key={location.pathname} className="page-transition mx-auto flex w-full max-w-5xl flex-1 flex-col px-4 py-8">
+        {children}
+      </main>
       <footer className="mx-auto max-w-5xl px-4 py-3 text-center text-xs text-muted">
         <a href="https://github.com/mirpri/mirshare">Mirshare</a>
         &nbsp;· &copy; 2026&nbsp;
